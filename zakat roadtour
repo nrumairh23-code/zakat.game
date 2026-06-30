@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cabaran Zakat Ultimate Pro</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+body{
+  font-family: Arial;
+  background: radial-gradient(circle at top,#064e3b,#022c22,#000);
+  color:white;
+  overflow-x:hidden;
+}
+
+/* screens */
+.screen{display:none}
+.screen.active{display:flex}
+
+/* glass card */
+.glass{
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(10px);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:16px;
+}
+
+/* buttons */
+.opt-btn{transition:0.2s}
+.opt-btn:hover{transform:scale(1.03)}
+.correct{background:#22c55e !important}
+.wrong{background:#ef4444 !important}
+.dim{opacity:0.4}
+
+/* progress */
+#bar{height:8px;background:#22c55e;transition:0.4s}
+
+/* particles */
+canvas{position:fixed;top:0;left:0;z-index:-1}
+</style>
+</head>
+
+<body class="flex items-center justify-center p-4">
+
+<canvas id="bg"></canvas>
+
+<!-- START -->
+<div id="start" class="screen active flex-col gap-4 text-center">
+
+  <h1 class="text-4xl font-bold">🎮 Cabaran Zakat</h1>
+
+  <input id="name" placeholder="Masukkan nama anda"
+    class="p-2 rounded text-black w-64 mx-auto"/>
+
+  <label class="text-sm">
+    <input type="checkbox" id="sound" checked> 🔊 Bunyi ON
+  </label>
+
+  <button onclick="startGame()" class="bg-yellow-400 text-black px-6 py-3 rounded-xl font-bold">
+    MULA MAIN
+  </button>
+
+  <div class="text-sm opacity-70 mt-2">
+    🏆 High Score: <span id="high"></span>
+  </div>
+
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="screen flex-col w-full max-w-xl">
+
+  <div class="flex justify-between text-sm mb-2">
+    <span id="progress">1/12</span>
+    <span>⭐ <span id="score">0</span></span>
+    <span>🔥 Streak: <span id="streak">0</span></span>
+  </div>
+
+  <div class="w-full bg-gray-700 rounded mb-3">
+    <div id="bar"></div>
+  </div>
+
+  <div class="glass p-6">
+
+    <h2 id="question" class="font-bold mb-4 text-lg"></h2>
+
+    <div id="options" class="grid gap-3"></div>
+
+    <p id="explain" class="hidden mt-3 text-sm bg-white text-black p-2 rounded"></p>
+
+    <button id="nextBtn" onclick="nextQ()"
+      class="hidden mt-4 bg-green-600 px-4 py-2 rounded">
+      Next →
+    </button>
+
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="screen flex-col text-center gap-4">
+
+  <h1 class="text-3xl font-bold">🎉 Tamat!</h1>
+  <h2 id="finalScore" class="text-4xl font-bold"></h2>
+  <h2 id="grade"></h2>
+
+  <button onclick="restart()" class="bg-yellow-400 text-black px-6 py-3 rounded-xl">
+    Main Lagi
+  </button>
+
+</div>
+
+<script>
+/* ================= SOUND ================= */
+const beep = new Audio("https://actions.google.com/sounds/v1/cartoon/pop.ogg");
+function play(){ if(document.getElementById("sound").checked) beep.play(); }
+
+/* ================= QUESTIONS ================= */
+let questions = [
+  {q:"Apakah maksud zakat?",o:["Sedekah wajib","Hadiah","Pinjaman","Denda"],a:0,ex:"Zakat ialah kewajipan harta bagi Muslim."},
+  {q:"Hukum zakat ialah...",o:["Sunat","Wajib","Harus","Makruh"],a:1,ex:"Zakat adalah rukun Islam."},
+  {q:"Dalil zakat datang dari...",o:["Al-Quran","Sains","Sejarah","Cerita"],a:0,ex:"Banyak ayat Al-Quran tentang zakat."},
+  {q:"Syarat wajib zakat ialah...",o:["Islam","Kaya","Miskin","Kanak-kanak"],a:0,ex:"Hanya Muslim wajib zakat."},
+  {q:"Jenis zakat utama ialah...",o:["Fitrah & harta","Makan & minum","Belajar & kerja","Tidur & rehat"],a:0,ex:"Zakat fitrah & zakat harta."},
+  {q:"Asnaf ada berapa golongan?",o:["4","6","8","10"],a:2,ex:"Ada 8 golongan asnaf."},
+  {q:"Zakat fitrah wajib dibayar ketika...",o:["Ramadan","Syawal","Rejab","Syaaban"],a:0,ex:"Sebelum solat Aidilfitri."},
+  {q:"Tujuan zakat ialah...",o:["Bantu miskin","Tambah kaya","Hiburan","Perjudian"],a:0,ex:"Mengurangkan jurang kaya miskin."},
+];
+
+questions = questions.sort(()=>Math.random()-0.5);
+
+/* ================= GAME STATE ================= */
+let i=0,score=0,streak=0;
+let player="";
+let timer;
+
+/* ================= LEADERBOARD ================= */
+function loadHigh(){
+  let h = localStorage.getItem("zakat_high") || 0;
+  document.getElementById("high").innerText=h;
+}
+
+/* ================= START ================= */
+function startGame(){
+  player=document.getElementById("name").value || "Pemain";
+  document.getElementById("start").classList.remove("active");
+  document.getElementById("quiz").classList.add("active");
+  loadQ();
+}
+
+/* ================= LOAD QUESTION ================= */
+function loadQ(){
+  clearInterval(timer);
+
+  let q=questions[i];
+  document.getElementById("question").innerText=q.q;
+  document.getElementById("progress").innerText=(i+1)+"/"+questions.length;
+  document.getElementById("score").innerText=score;
+  document.getElementById("streak").innerText=streak;
+
+  document.getElementById("bar").style.width=((i)/questions.length)*100+"%";
+
+  let box=document.getElementById("options");
+  box.innerHTML="";
+
+  q.o.forEach((opt,idx)=>{
+    let b=document.createElement("button");
+    b.innerText=opt;
+    b.className="opt-btn bg-white text-black p-2 rounded";
+    b.onclick=()=>pick(idx,b);
+    box.appendChild(b);
+  });
+
+  document.getElementById("explain").classList.add("hidden");
+  document.getElementById("nextBtn").classList.add("hidden");
+
+  startTimer();
+}
+
+/* ================= TIMER ================= */
+let t=10;
+function startTimer(){
+  t=10;
+  timer=setInterval(()=>{
+    t--;
+    if(t<=0){
+      clearInterval(timer);
+      pick(-1,null);
+    }
+  },1000);
+}
+
+/* ================= ANSWER ================= */
+function pick(ans,btn){
+  clearInterval(timer);
+
+  let q=questions[i];
+  let buttons=document.querySelectorAll(".opt-btn");
+
+  buttons.forEach((b,idx)=>{
+    b.disabled=true;
+    if(idx===q.a) b.classList.add("correct");
+    else b.classList.add("dim");
+  });
+
+  if(ans===q.a){
+    score++;
+    streak++;
+    play();
+  }else{
+    streak=0;
+  }
+
+  document.getElementById("score").innerText=score;
+  document.getElementById("streak").innerText=streak;
+
+  document.getElementById("explain").classList.remove("hidden");
+  document.getElementById("explain").innerText=q.ex;
+
+  document.getElementById("nextBtn").classList.remove("hidden");
+
+  setTimeout(nextQ,800);
+}
+
+/* ================= NEXT ================= */
+function nextQ(){
+  i++;
+  if(i<questions.length) loadQ();
+  else endGame();
+}
+
+/* ================= END ================= */
+function endGame(){
+  document.getElementById("quiz").classList.remove("active");
+  document.getElementById("result").classList.add("active");
+
+  document.getElementById("finalScore").innerText=score+"/"+questions.length;
+
+  let grade="🥉 Bronze";
+  if(score>=7) grade="🥈 Silver";
+  if(score>=9) grade="🏆 Gold";
+
+  document.getElementById("grade").innerText=grade;
+
+  let high=localStorage.getItem("zakat_high")||0;
+  if(score>high){
+    localStorage.setItem("zakat_high",score);
+    launchConfetti();
+  }
+}
+
+/* ================= RESTART ================= */
+function restart(){
+  location.reload();
+}
+
+/* ================= CONFETTI SIMPLE ================= */
+function launchConfetti(){
+  for(let i=0;i<50;i++){
+    let d=document.createElement("div");
+    d.innerHTML="🎉";
+    d.style.position="fixed";
+    d.style.left=Math.random()*100+"vw";
+    d.style.top="-10px";
+    d.style.fontSize="20px";
+    document.body.appendChild(d);
+
+    let fall=setInterval(()=>{
+      d.style.top=(parseFloat(d.style.top||0)+2)+"px";
+      if(parseFloat(d.style.top)>window.innerHeight){
+        d.remove();
+        clearInterval(fall);
+      }
+    },10);
+  }
+}
+
+/* ================= BACKGROUND PARTICLES ================= */
+const c=document.getElementById("bg");
+const ctx=c.getContext("2d");
+c.width=window.innerWidth;
+c.height=window.innerHeight;
+
+let dots=[];
+for(let i=0;i<60;i++){
+  dots.push({x:Math.random()*c.width,y:Math.random()*c.height});
+}
+
+function draw(){
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.fillStyle="rgba(34,197,94,0.4)";
+  dots.forEach(d=>{
+    d.y+=0.5;
+    if(d.y>c.height) d.y=0;
+    ctx.beginPath();
+    ctx.arc(d.x,d.y,2,0,Math.PI*2);
+    ctx.fill();
+  });
+  requestAnimationFrame(draw);
+}
+draw();
+
+loadHigh();
+</script>
+
+</body>
+</html>
